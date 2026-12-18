@@ -85,6 +85,23 @@ jobs:
           echo "Device tree contents:"
           ls -la workspace/device/iflytek/ctg3/
 
+      - name: Patch TWRP touchscreen (swap XY for landscape panel)
+        run: |
+          cd workspace
+          # 屏幕为横屏 2560x1600，而 goodix 触摸屏上报的是竖屏坐标 1600x2560，
+          # 需要交换触摸 XY 轴。twrp-12.1 的 soong 构建已不再转发
+          # RECOVERY_TOUCHSCREEN_SWAP_XY 变量，故直接对源码插入宏定义。
+          python3 - <<'PY'
+          p = "bootable/recovery/minuitwrp/events.cpp"
+          s = open(p).read()
+          needle = "#ifndef RECOVERY_TOUCHSCREEN_SWAP_XY"
+          assert needle in s, "needle not found"
+          s = s.replace(needle, "#define RECOVERY_TOUCHSCREEN_SWAP_XY 1\n" + needle, 1)
+          open(p, "w").write(s)
+          print("patched events.cpp")
+          PY
+          grep -n "RECOVERY_TOUCHSCREEN_SWAP_XY" bootable/recovery/minuitwrp/events.cpp | head -3
+
       - name: Build TWRP recoveryimage
         run: |
           cd workspace
