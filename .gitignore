@@ -1,0 +1,10 @@
+# Build output
+out/
+workspace/
+*.img
+
+# ccache
+.ccache/
+
+# OS
+.DS_Store
