@@ -1,7 +1,6 @@
 # Build output
 out/
 workspace/
-*.img
 
 # ccache
 .ccache/
