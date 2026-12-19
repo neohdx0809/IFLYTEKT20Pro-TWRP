@@ -122,9 +122,22 @@ jobs:
           s2 = s2.replace(needle2, repl2, 1)
           open(p2, "w").write(s2)
           print("patched graphics_drm.cpp (force 2560x1600 + debug)")
+
+          # 3) 显示：RK3588 VOP 与 TWRP 的 DRM atomic 提交不兼容（半屏黑），
+          #    改用内核已配好的 fbdev 帧缓冲（/dev/fb0）。
+          p3 = "bootable/recovery/minuitwrp/graphics.cpp"
+          s3 = open(p3).read()
+          needle3 = "        gr_backend = open_drm();\n        gr_draw = gr_backend->init(gr_backend);"
+          assert needle3 in s3, "drm call needle not found"
+          repl3 = ("        gr_backend = NULL;\n"
+                   "        gr_draw = NULL; // RK3588: skip drm, fall back to fbdev")
+          s3 = s3.replace(needle3, repl3, 1)
+          open(p3, "w").write(s3)
+          print("patched graphics.cpp (force fbdev)")
           PY
           grep -n "RECOVERY_TOUCHSCREEN_SWAP_XY\|RECOVERY_TOUCHSCREEN_FLIP_Y" bootable/recovery/minuitwrp/events.cpp | head -3
           grep -n "TWRP-DEBUG\|force 2560x1600" bootable/recovery/minuitwrp/graphics_drm.cpp | head -3
+          grep -n "skip drm, fall back to fbdev" bootable/recovery/minuitwrp/graphics.cpp | head -3
 
       - name: Build TWRP recoveryimage
         run: |
