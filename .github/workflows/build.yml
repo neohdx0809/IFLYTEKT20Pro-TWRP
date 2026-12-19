@@ -85,22 +85,46 @@ jobs:
           echo "Device tree contents:"
           ls -la workspace/device/iflytek/ctg3/
 
-      - name: Patch TWRP touchscreen (swap XY for landscape panel)
+      - name: Patch TWRP (touch XY swap + flip Y + force 2560x1600 mode)
         run: |
           cd workspace
-          # 屏幕为横屏 2560x1600，而 goodix 触摸屏上报的是竖屏坐标 1600x2560，
-          # 需要交换触摸 XY 轴。twrp-12.1 的 soong 构建已不再转发
-          # RECOVERY_TOUCHSCREEN_SWAP_XY 变量，故直接对源码插入宏定义。
           python3 - <<'PY'
+          # 1) 触摸：屏幕横屏(2560x1600) vs 触摸竖屏(1600x2560)，交换 XY 并翻转 Y 轴
           p = "bootable/recovery/minuitwrp/events.cpp"
           s = open(p).read()
           needle = "#ifndef RECOVERY_TOUCHSCREEN_SWAP_XY"
-          assert needle in s, "needle not found"
-          s = s.replace(needle, "#define RECOVERY_TOUCHSCREEN_SWAP_XY 1\n" + needle, 1)
+          assert needle in s, "touch needle not found"
+          s = s.replace(needle,
+              "#define RECOVERY_TOUCHSCREEN_SWAP_XY 1\n"
+              "#define RECOVERY_TOUCHSCREEN_FLIP_Y 1\n" + needle, 1)
           open(p, "w").write(s)
-          print("patched events.cpp")
+          print("patched events.cpp (SWAP_XY + FLIP_Y)")
+
+          # 2) 显示：T20 Pro 屏幕为 eDP 2560x1600，强制 DRM 选该 mode 并打印诊断信息
+          p2 = "bootable/recovery/minuitwrp/graphics_drm.cpp"
+          s2 = open(p2).read()
+          needle2 = "  main_monitor_crtc->mode = main_monitor_connector->modes[selected_mode];"
+          assert needle2 in s2, "mode needle not found"
+          repl2 = (
+              "  // T20 Pro: force 2560x1600 eDP mode if present\n"
+              "  for (int m = 0; m < main_monitor_connector->count_modes; m++) {\n"
+              "    printf(\"TWRP-DEBUG connector_type=%d mode[%d]=%dx%d\\n\",\n"
+              "           main_monitor_connector->connector_type, m,\n"
+              "           main_monitor_connector->modes[m].hdisplay,\n"
+              "           main_monitor_connector->modes[m].vdisplay);\n"
+              "    if (main_monitor_connector->modes[m].hdisplay == 2560 &&\n"
+              "        main_monitor_connector->modes[m].vdisplay == 1600) {\n"
+              "      selected_mode = m;\n"
+              "    }\n"
+              "  }\n"
+              "  main_monitor_crtc->mode = main_monitor_connector->modes[selected_mode];"
+          )
+          s2 = s2.replace(needle2, repl2, 1)
+          open(p2, "w").write(s2)
+          print("patched graphics_drm.cpp (force 2560x1600 + debug)")
           PY
-          grep -n "RECOVERY_TOUCHSCREEN_SWAP_XY" bootable/recovery/minuitwrp/events.cpp | head -3
+          grep -n "RECOVERY_TOUCHSCREEN_SWAP_XY\|RECOVERY_TOUCHSCREEN_FLIP_Y" bootable/recovery/minuitwrp/events.cpp | head -3
+          grep -n "TWRP-DEBUG\|force 2560x1600" bootable/recovery/minuitwrp/graphics_drm.cpp | head -3
 
       - name: Build TWRP recoveryimage
         run: |
