@@ -28,3 +28,4 @@
 /dtbo                emmc     /dev/block/by-name/dtbo                             flags=display=dtbo
 /vendor_boot         emmc     /dev/block/by-name/vendor_boot                      flags=display=vendor_boot
 /mnt/vendor          ext4     /dev/block/by-name/private_hwc                      flags=display=vendor
+/usb-otg             auto     /dev/block/sda1     /dev/block/sda                 flags=display="USB-OTG";storage;wipeingui;removable
